@@ -93,9 +93,15 @@ export function ProvePanel() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ wallet: address }),
       });
-      setStep("prove");
       const json = await res.json();
+      if (res.status === 429) {
+        throw new Error(
+          "The prover is busy with another request. " +
+          "Please try again in ~3 minutes."
+        );
+      }
       if (!res.ok) throw new Error(json.error ?? "prover failed");
+      setStep("prove");
       setArtifact(json as Artifact);
       setStep("ready");
     } catch (e) {

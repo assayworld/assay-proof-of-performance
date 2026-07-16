@@ -44,7 +44,18 @@ export default function Landing() {
               </svg>
             </a>
           </div>
-          <Link href="/app" className="l-nav__cta">Launch app →</Link>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <a
+              href="https://app.uniswap.org/swap?chain=robinhoodchain&outputCurrency=NATIVE"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="l-nav__cta"
+              style={{ background: "transparent", color: "var(--ink)", border: "1px solid rgba(22,19,14,0.25)" }}
+            >
+              Buy $ASSAY
+            </a>
+            <Link href="/app" className="l-nav__cta">Launch app →</Link>
+          </div>
         </div>
       </nav>
 

@@ -20,6 +20,11 @@ const RHC_SETTLEMENT_TOKENS_DEFAULT = new Set([
 export const runtime = "nodejs";
 export const maxDuration = 600;
 
+// Simple in-process mutex: only one prove job runs at a time.
+// Concurrent requests get a 429 with a retry hint.
+// For multi-instance deployments, replace with Redis-based lock.
+let provingInProgress = false;
+
 /**
  * Proof pipeline:
  *   1. Ingest real fills from Blockscout → fills.json
@@ -58,6 +63,18 @@ function run(
 }
 
 export async function POST(req: Request) {
+  if (provingInProgress) {
+    return NextResponse.json(
+      {
+        error:
+          "A proof is already being generated. " +
+          "The prover handles one job at a time — please try again in ~3 minutes.",
+        retryAfterSecs: 180,
+      },
+      { status: 429 },
+    );
+  }
+
   try {
     const { wallet } = (await req.json()) as { wallet?: string };
     if (!wallet || !/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
@@ -97,6 +114,8 @@ export async function POST(req: Request) {
       );
     }
 
+    provingInProgress = true;
+
     // ── 2. Prove (pre-built binary) ──────────────────────────────────────────
     const repoRoot = process.env.REPO_ROOT ?? join(process.cwd(), "..");
     const proverBin =
@@ -123,5 +142,7 @@ export async function POST(req: Request) {
       { error: e instanceof Error ? e.message : "prover failed" },
       { status: 500 },
     );
+  } finally {
+    provingInProgress = false;
   }
 }
