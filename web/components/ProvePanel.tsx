@@ -8,7 +8,8 @@ import { ProofCard, type ProofCardData } from "./ProofCard";
 type Step = "idle" | "ingest" | "prove" | "ready" | "submitting" | "done" | "error";
 
 interface Artifact {
-  publicValues: `0x${string}`;
+  // Rust prover outputs snake_case JSON keys
+  public_values: `0x${string}`;
   proof: `0x${string}`;
   vkey: string;
   summary: {
@@ -109,7 +110,7 @@ export function ProvePanel() {
         address: ASSAY_REGISTRY_ADDRESS,
         abi: assayRegistryAbi,
         functionName: "submitClaim",
-        args: [artifact.publicValues, artifact.proof],
+        args: [artifact.public_values, artifact.proof],
       });
       setTxHash(hash);
       setStep("done");
