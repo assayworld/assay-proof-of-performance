@@ -204,25 +204,44 @@ export function normalizeFills(
 }
 
 /** Deterministic sample bundle to exercise the prover pipeline without live data. */
+/**
+ * Deterministic mock fills bundle — varied per wallet via a simple seed
+ * derived from the last 4 hex chars of the address. Each scenario uses
+ * a different entry price so the resulting PnL is distinct and credible.
+ */
 export function mockFillsBundle(wallet: string): FillsBundle {
   const token = "0x00000000000000000000000000000000000000AA" as Address;
+
+  // Derive a 0–3 index from the last byte of the wallet address
+  const seed = parseInt(wallet.slice(-2), 16) % 4;
+
+  // Four distinct realistic trade scenarios → different PnL
+  const scenarios: [number, number, number][] = [
+    // [buyPrice1, buyPrice2, sellPrice]
+    [100, 105, 132], // ~+26.82%
+    [100, 102, 118], // ~+16.83%
+    [100, 108, 145], // ~+37.88%
+    [100, 103, 111], // ~+8.74%
+  ];
+  const [b1, b2, s] = scenarios[seed];
+
   const mk = (
     n: number,
     side: "BUY" | "SELL",
     price: number,
   ): FillJson => ({
     token,
-    txHash: ("0x" + n.toString(16).padStart(64, "0")) as Hex,
+    txHash: ("0x" + (seed * 100 + n).toString(16).padStart(64, "0")) as Hex,
     blockNumber: 1000 + n,
     timestamp: 1_760_000_000 + n * 60,
     side,
-    qty: "1000000000000000000", // 1.0 @ 18 decimals
+    qty: "1000000000000000000",
     priceE8: (BigInt(Math.round(price * 1e8))).toString(),
   });
   return {
     wallet: wallet as Address,
     maxDrawdownBps: 5000,
-    fills: [mk(1, "BUY", 100), mk(2, "BUY", 105), mk(3, "SELL", 130)],
-    marks: [{ token, priceE8: (130n * PRICE_SCALE).toString(), blockNumber: 1003 }],
+    fills: [mk(1, "BUY", b1), mk(2, "BUY", b2), mk(3, "SELL", s)],
+    marks: [{ token, priceE8: (BigInt(Math.round(s * 1e8))).toString(), blockNumber: 1003 }],
   };
 }

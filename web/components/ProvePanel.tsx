@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useAccount, useWriteContract } from "wagmi";
+import { useAccount, useWriteContract, useChainId } from "wagmi";
+import { activeChain } from "@/lib/wagmi";
 import { ASSAY_REGISTRY_ADDRESS, assayRegistryAbi } from "@/lib/registry";
 import { ProofCard, type ProofCardData } from "./ProofCard";
 
@@ -69,6 +70,8 @@ function PulsingDots() {
 
 export function ProvePanel() {
   const { address, isConnected } = useAccount();
+  const chainId = useChainId();
+  const onCorrectChain = chainId === activeChain.id;
   const [step, setStep] = useState<Step>("idle");
   const [errMsg, setErrMsg] = useState<string>("");
   const [artifact, setArtifact] = useState<Artifact | null>(null);
@@ -158,9 +161,14 @@ export function ProvePanel() {
         </ol>
 
         <div style={{ marginTop: 18, display: "flex", gap: 10, alignItems: "center" }}>
+          {isConnected && !onCorrectChain && (
+            <p className="sub" style={{ marginTop: 14, opacity: 0.7 }}>
+              ⚠ Wrong network — switch to Robinhood Chain (chainId {activeChain.id}) in your wallet.
+            </p>
+          )}
           <button
             className="btn"
-            disabled={!isConnected || isWorking}
+            disabled={!isConnected || !onCorrectChain || isWorking}
             onClick={step === "error" || step === "done" ? () => { setStep("idle"); setErrMsg(""); setArtifact(null); setTxHash(""); } : runProof}
           >
             {isWorking

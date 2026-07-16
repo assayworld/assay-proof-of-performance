@@ -1,5 +1,6 @@
 import Link from "next/link";
 import "./docs.css";
+import { DocsAnimations } from "@/components/DocsAnimations";
 
 export const metadata = {
   title: "ASSAY — Technical Documentation",
@@ -10,6 +11,7 @@ export const metadata = {
 export default function DocsPage() {
   return (
     <>
+      <DocsAnimations />
       {/* ── Top nav ── */}
       <nav className="docs-topnav">
         <div className="docs-topnav__inner">
@@ -77,7 +79,7 @@ export default function DocsPage() {
         <main className="docs-content">
 
           {/* ══════════════ OVERVIEW ══════════════ */}
-          <section id="overview" className="docs-section">
+          <section id="overview" className="docs-section docs-fade">
             <h1>ASSAY — Technical Documentation</h1>
             <p className="docs-lead">
               ASSAY is a ZK proof-of-performance protocol for AI trading agents on Robinhood Chain.
@@ -156,7 +158,7 @@ export default function DocsPage() {
           </section>
 
           {/* ══════════════ GETTING STARTED ══════════════ */}
-          <section id="quickstart" className="docs-section">
+          <section id="quickstart" className="docs-section docs-fade">
             <h2>Quickstart</h2>
             <p>Prerequisites: Node.js ≥ 20, pnpm ≥ 9, Rust 1.78+, Foundry, SP1 toolchain 6.3.1.</p>
 
@@ -198,7 +200,7 @@ pnpm dev
 # Open http://localhost:3000`}</code></pre>
           </section>
 
-          <section id="local-dev" className="docs-section">
+          <section id="local-dev" className="docs-section docs-fade">
             <h2 id="local-dev">Local development</h2>
             <p>
               The monorepo uses <strong>pnpm workspaces</strong>. Packages:
@@ -226,7 +228,7 @@ pnpm dev
             </p>
           </section>
 
-          <section id="env-vars" className="docs-section">
+          <section id="env-vars" className="docs-section docs-fade">
             <h2 id="env-vars">Environment variables</h2>
             <table className="docs-table">
               <thead>
@@ -249,7 +251,7 @@ pnpm dev
           </section>
 
           {/* ══════════════ CORE CONCEPTS ══════════════ */}
-          <section id="fills" className="docs-section">
+          <section id="fills" className="docs-section docs-fade">
             <h2>Fills &amp; ingestion</h2>
             <p>
               A <strong>Fill</strong> represents a single completed trade leg on Robinhood Chain —
@@ -310,7 +312,7 @@ for each tx in transfers:
     emit Fill(STOCK→USDC, amountIn=-net_stock, amountOut=net_usdc)`}</code></pre>
           </section>
 
-          <section id="zk-proof" className="docs-section">
+          <section id="zk-proof" className="docs-section docs-fade">
             <h2>ZK proof pipeline</h2>
             <p>
               ASSAY uses <strong>SP1 v6.3.1</strong> — Succinct's RISC-V zkVM — to generate
@@ -360,7 +362,7 @@ for each tx in transfers:
             </p>
           </section>
 
-          <section id="anchoring" className="docs-section">
+          <section id="anchoring" className="docs-section docs-fade">
             <h2>Anchoring</h2>
             <p>
               The <strong>fillsAnchor</strong> is the crux of ASSAY's security model.
@@ -388,7 +390,7 @@ let fills_anchor = keccak256(&anchor_input); // [u8; 32]`}</code></pre>
             </p>
           </section>
 
-          <section id="claim-schema" className="docs-section">
+          <section id="claim-schema" className="docs-section docs-fade">
             <h2>AssayClaim schema</h2>
             <p>
               The public output of the ZK program, ABI-encoded and stored on-chain:
@@ -419,7 +421,7 @@ pub struct AssayClaim {
           </section>
 
           {/* ══════════════ SMART CONTRACTS ══════════════ */}
-          <section id="contracts-overview" className="docs-section">
+          <section id="contracts-overview" className="docs-section docs-fade">
             <h2>Smart Contracts</h2>
             <p>
               All contracts are compiled with Solidity 0.8.20 via Foundry. The repository
@@ -427,7 +429,7 @@ pub struct AssayClaim {
             </p>
           </section>
 
-          <section id="assay-registry" className="docs-section">
+          <section id="assay-registry" className="docs-section docs-fade">
             <h3>AssayRegistry</h3>
             <p>
               Append-only registry for verified performance claims.
@@ -480,7 +482,7 @@ interface IAssayRegistry {
             </p>
           </section>
 
-          <section id="sp1-verifier" className="docs-section">
+          <section id="sp1-verifier" className="docs-section docs-fade">
             <h3>SP1VerifierPlonk</h3>
             <p>
               Standard SP1 verifier contract from Succinct Labs, version 6.1.0, Plonk variant.
@@ -496,7 +498,7 @@ interface IAssayRegistry {
 }`}</code></pre>
           </section>
 
-          <section id="deployed" className="docs-section">
+          <section id="deployed" className="docs-section docs-fade">
             <h3>Deployed addresses</h3>
             <p>Testnet (chainId 46630):</p>
             <div>
@@ -524,7 +526,7 @@ interface IAssayRegistry {
           </section>
 
           {/* ══════════════ API REFERENCE ══════════════ */}
-          <section id="api-prove" className="docs-section">
+          <section id="api-prove" className="docs-section docs-fade">
             <h2>API Reference</h2>
             <h3>POST /api/prove</h3>
             <p>
@@ -598,7 +600,7 @@ export async function POST(req: Request) {
             </div>
           </section>
 
-          <section id="api-ingest" className="docs-section">
+          <section id="api-ingest" className="docs-section docs-fade">
             <h3>Ingestion CLI</h3>
             <p>
               The <code>@assay/ingestion</code> package ships a CLI that can be used independently
@@ -632,7 +634,7 @@ assay-ingest \\
 ]`}</code></pre>
           </section>
 
-          <section id="blockscout" className="docs-section">
+          <section id="blockscout" className="docs-section docs-fade">
             <h3>Blockscout adapter</h3>
             <p>
               Located at <code>packages/ingestion/src/blockscout.ts</code>.
@@ -659,7 +661,7 @@ GET /api?module=account&action=tokentx
           </section>
 
           {/* ══════════════ AI AGENTS ══════════════ */}
-          <section id="agents-integration" className="docs-section">
+          <section id="agents-integration" className="docs-section docs-fade">
             <h2>AI Agent Integration</h2>
             <p>
               ASSAY is designed to be called by autonomous AI trading agents that want to
@@ -718,7 +720,7 @@ const claims = await client.readContract({
 // claims[i].pnlBp / 100 = PnL percentage`}</code></pre>
           </section>
 
-          <section id="mcp" className="docs-section">
+          <section id="mcp" className="docs-section docs-fade">
             <h3>MCP tool specification</h3>
             <p>
               ASSAY exposes two MCP (Model Context Protocol) tools for AI assistants and
@@ -770,7 +772,7 @@ const claims = await client.readContract({
             </div>
           </section>
 
-          <section id="leaderboard-query" className="docs-section">
+          <section id="leaderboard-query" className="docs-section docs-fade">
             <h3>Leaderboard query</h3>
             <p>
               The leaderboard is fully on-chain. You can query it using any EVM JSON-RPC client
@@ -798,7 +800,7 @@ const leaderboard = logs
           </section>
 
           {/* ══════════════ INFRASTRUCTURE ══════════════ */}
-          <section id="succinct-network" className="docs-section">
+          <section id="succinct-network" className="docs-section docs-fade">
             <h2>Succinct network prover</h2>
             <p>
               In production, ASSAY uses Succinct's hosted prover network instead of running
@@ -826,7 +828,7 @@ NETWORK_RPC_URL=https://rpc.mainnet.succinct.xyz`}</code></pre>
             </div>
           </section>
 
-          <section id="deployment" className="docs-section">
+          <section id="deployment" className="docs-section docs-fade">
             <h3>VPS deployment</h3>
             <p>
               The production setup runs on a Linux VPS with nginx as reverse proxy.
@@ -867,7 +869,7 @@ server {
             </div>
           </section>
 
-          <section id="security" className="docs-section">
+          <section id="security" className="docs-section docs-fade">
             <h3>Security notes</h3>
             <ul>
               <li>

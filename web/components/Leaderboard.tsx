@@ -3,6 +3,12 @@
 import { useReadContract } from "wagmi";
 import { ASSAY_REGISTRY_ADDRESS, assayRegistryAbi } from "@/lib/registry";
 
+const RHC_EXPLORER = "https://robinhoodchain.blockscout.com";
+
+function explorerAddr(addr: string) {
+  return `${RHC_EXPLORER}/address/${addr}`;
+}
+
 function short(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
@@ -35,8 +41,13 @@ export function Leaderboard() {
     );
   }
 
-  if (isLoading) return <p className="sub">Loading proofs…</p>;
-  if (error) return <p className="sub">Failed to read registry.</p>;
+  if (isLoading) return (
+    <p className="sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      Loading proofs…
+      <span className="pulsing-dots"><span /><span /><span /></span>
+    </p>
+  );
+  if (error) return <p className="sub">Failed to read registry: {error.message}</p>;
 
   const [addrs, rows] = data ?? [[], []];
 
@@ -58,13 +69,28 @@ export function Leaderboard() {
           <th>Max drawdown</th>
           <th>Fills</th>
           <th>Status</th>
+          <th>Proof</th>
         </tr>
       </thead>
       <tbody>
         {merged.map((r, i) => (
           <tr key={r.wallet}>
             <td className="rank">{i + 1}</td>
-            <td className="mono">{short(r.wallet)}</td>
+            <td className="mono">
+              <a
+                href={explorerAddr(r.wallet)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  color: "var(--ink)",
+                  textDecoration: "underline",
+                  textUnderlineOffset: "2px",
+                  textDecorationColor: "rgba(22,19,14,0.3)",
+                }}
+              >
+                {short(r.wallet)}
+              </a>
+            </td>
             <td className={r.pnlBps >= 0 ? "pnl-pos" : "pnl-neg"}>
               {fmtPct(r.pnlBps)}
             </td>
@@ -74,6 +100,34 @@ export function Leaderboard() {
               <span className={`pill ${r.withinLimits ? "pill-ok" : "pill-no"}`}>
                 {r.withinLimits ? "Within limits" : "Breached"}
               </span>
+            </td>
+            <td>
+              <a
+                href={`${explorerAddr(ASSAY_REGISTRY_ADDRESS)}?tab=txs`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`fillsAnchor: ${r.fillsAnchor}\nproved at block ${Number(r.provedAt)}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 12,
+                  color: "var(--ink)",
+                  textDecoration: "none",
+                  opacity: 0.55,
+                  fontFamily: "var(--sans)",
+                  fontWeight: 600,
+                  letterSpacing: "0.04em",
+                  textTransform: "uppercase",
+                  padding: "2px 0",
+                  borderBottom: "1px solid rgba(22,19,14,0.3)",
+                  transition: "opacity 0.15s",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = "1")}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = "0.55")}
+              >
+                ↗ verify
+              </a>
             </td>
           </tr>
         ))}

@@ -10,6 +10,14 @@
   position: relative;
 }
 
+/* Anchor offset — compensate for fixed nav */
+.l-how,
+.l-why,
+.l-infra,
+.l-problem {
+  scroll-margin-top: 72px;
+}
+
 /* ---- Utilities ---- */
 .l-container {
   max-width: 1160px;
@@ -78,6 +86,8 @@
   align-items: center;
   justify-content: space-between;
   height: 60px;
+  /* Edge-to-edge: generous fixed padding, no max-width container */
+  padding: 0 32px;
 }
 .l-nav__brand {
   display: flex;
@@ -120,6 +130,22 @@
   transition: opacity 0.15s;
 }
 .l-nav__cta:hover { opacity: 0.82; text-decoration: none; color: var(--bone); }
+
+/* Social icon buttons in nav */
+.l-nav__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  opacity: 0.45;
+  text-decoration: none;
+  transition: opacity 0.15s;
+  padding: 4px;
+}
+.l-nav__icon:hover {
+  opacity: 1;
+  text-decoration: none;
+}
 
 /* ---- Hero ---- */
 .l-hero {
@@ -678,4 +704,101 @@
   .l-root {
     background-size: 520px auto;
   }
+}
+
+/* ================================================================
+   SCROLL ANIMATIONS
+   ================================================================ */
+
+/* Sections start hidden and slide up */
+.l-animate {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.65s cubic-bezier(0.22, 0.63, 0.32, 1),
+              transform 0.65s cubic-bezier(0.22, 0.63, 0.32, 1);
+}
+.l-animate.l-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Nav active link */
+.l-nav__link--active {
+  opacity: 1 !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* Hero banner subtle float */
+@keyframes l-float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.l-hero__banner {
+  animation: l-float 6s ease-in-out infinite;
+}
+
+/* Scroll-hint bounce arrow (if present) */
+@keyframes l-bounce {
+  0%,100% { transform: translateY(0); opacity: 0.4; }
+  50% { transform: translateY(8px); opacity: 1; }
+}
+.l-scroll-hint {
+  display: inline-block;
+  animation: l-bounce 2s ease-in-out infinite;
+  font-size: 20px;
+  margin-top: 32px;
+  color: rgba(22,19,14,0.4);
+}
+
+/* Staggered children in .l-how__steps */
+.l-how__step {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.l-visible .l-how__step:nth-child(1) { transition-delay: 0.05s; }
+.l-visible .l-how__step:nth-child(2) { transition-delay: 0.15s; }
+.l-visible .l-how__step:nth-child(3) { transition-delay: 0.25s; }
+.l-visible .l-how__step {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Nav link hover transition */
+.l-nav__link {
+  transition: opacity 0.2s;
+}
+
+/* Proof card hover */
+.l-proof-card {
+  transition: transform 0.25s cubic-bezier(0.22, 0.63, 0.32, 1), box-shadow 0.25s;
+}
+.l-proof-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(22,19,14,0.12);
+}
+
+/* Why card hover */
+.l-why__card {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.l-why__card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 24px rgba(22,19,14,0.1);
+}
+
+/* Infra layer hover */
+.l-infra__layer {
+  transition: background 0.2s;
+}
+
+/* CTA section — slight reveal animation */
+.l-cta.l-visible .l-cta__headline {
+  animation: l-headline-reveal 0.8s cubic-bezier(0.22, 0.63, 0.32, 1) both;
+}
+@keyframes l-headline-reveal {
+  from { opacity: 0; letter-spacing: -0.02em; }
+  to   { opacity: 1; letter-spacing: inherit; }
 }

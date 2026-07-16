@@ -322,6 +322,56 @@
 /* ── Section anchor links ── */
 .docs-section { scroll-margin-top: 80px; }
 
+/* ── Fade-in animations ── */
+.docs-fade {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.55s cubic-bezier(0.22, 0.63, 0.32, 1),
+              transform 0.55s cubic-bezier(0.22, 0.63, 0.32, 1);
+}
+.docs-fade.docs-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Stagger for elements inside visible docs sections */
+.docs-fade.docs-visible:nth-child(2) { transition-delay: 0.05s; }
+.docs-fade.docs-visible:nth-child(3) { transition-delay: 0.1s; }
+.docs-fade.docs-visible:nth-child(4) { transition-delay: 0.15s; }
+
+/* Sidebar link transitions */
+.docs-sidebar__link {
+  transition: color 0.15s, background 0.15s, border-left-color 0.15s;
+}
+
+/* Code block copy hover */
+.docs-content pre {
+  position: relative;
+  transition: box-shadow 0.2s;
+}
+.docs-content pre:hover {
+  box-shadow: 0 4px 20px rgba(22,19,14,0.2);
+}
+
+/* Table row hover */
+.docs-table tr:hover td {
+  background: rgba(22,19,14,0.03);
+}
+
+/* Architecture diagram — subtle scan line */
+.docs-arch {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Callout entrance */
+.docs-callout {
+  transition: border-left-color 0.3s;
+}
+.docs-callout:hover {
+  border-left-color: rgba(22,19,14,0.5);
+}
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .docs-sidebar { display: none; }
