@@ -1,0 +1,36 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# build
+dist/
+build/
+out/
+.next/
+target/
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# foundry
+contracts/cache/
+contracts/out/
+contracts/broadcast/**/dry-run/
+
+# sp1 / rust
+zk/**/target/
+**/*.rs.bk
+
+# proofs / artifacts (large, regenerable)
+zk/proofs/
+*.proof
+*.bin.tmp
+
+# misc
+.DS_Store
+*.log
+coverage/

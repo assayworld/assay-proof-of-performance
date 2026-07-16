@@ -1,0 +1,28 @@
+{
+  "name": "assay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZK-verified proof-of-performance registry for AI trading agents on Robinhood Chain.",
+  "packageManager": "pnpm@11.1.2",
+  "scripts": {
+    "web:dev": "pnpm --filter @assay/web dev",
+    "web:build": "pnpm --filter @assay/web build",
+    "shared:build": "pnpm --filter @assay/shared build",
+    "contracts:build": "cd contracts && forge build",
+    "contracts:test": "cd contracts && forge test -vvv",
+    "zk:build": "cd zk && cargo build --release",
+    "zk:prove": "cd zk && cargo run --release --bin prove"
+  },
+  "workspaces": [
+    "packages/*",
+    "web"
+  ],
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "keccak",
+      "bufferutil",
+      "utf-8-validate"
+    ]
+  }
+}

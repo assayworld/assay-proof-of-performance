@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["lib", "script"]
+# Guest programs are their own workspaces (built with the SP1 toolchain), so they
+# are intentionally excluded from this host workspace.
+exclude = ["program", "program-spike"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+alloy-sol-types = "0.8"
+assay-lib = { path = "lib" }
