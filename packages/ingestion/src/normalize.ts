@@ -54,53 +54,129 @@ export function normalizeFills(
   maxDrawdownBps = 5000,
 ): FillsBundle {
   const w = wallet.toLowerCase();
+  // v1 API returns flat fields (Etherscan-compatible format).
+  // Group all token transfers by transaction hash, then compute NET token
+  // flow for the wallet (received − sent) per token within each tx.
+  // This handles multi-hop routes where the wallet appears on both sides.
   const byTx = new Map<string, BlockscoutTokenTransfer[]>();
   for (const t of transfers) {
-    const arr = byTx.get(t.transaction_hash) ?? [];
+    const arr = byTx.get(t.hash) ?? [];
     arr.push(t);
-    byTx.set(t.transaction_hash, arr);
+    byTx.set(t.hash, arr);
   }
 
   const fills: FillJson[] = [];
 
   for (const [, legs] of byTx) {
-    const equityLeg = legs.find(
-      (l) => !cfg.settlementTokens.has(l.token.address.toLowerCase()),
-    );
-    const settleLeg = legs.find((l) =>
-      cfg.settlementTokens.has(l.token.address.toLowerCase()),
-    );
-    if (!equityLeg || !settleLeg) continue; // not a recognizable swap
+    // Compute net flow per token contract: positive = net received, negative = net sent.
+    const netFlow = new Map<string, bigint>();
+    const tokenMeta = new Map<string, { symbol: string; decimals: string; contractAddress: string }>();
+    const firstLeg = legs[0];
+    // Track settlement token decimals from actual transfer data (e.g. USDG=6, TREASURE=18)
+    const settleDecimals = new Map<string, number>();
 
-    const walletGotEquity = equityLeg.to.hash.toLowerCase() === w;
-    const walletGotSettle = settleLeg.to.hash.toLowerCase() === w;
+    for (const leg of legs) {
+      const contract = leg.contractAddress.toLowerCase();
+      const val = BigInt(leg.value);
+      const prev = netFlow.get(contract) ?? 0n;
+      if (leg.to.toLowerCase() === w) {
+        netFlow.set(contract, prev + val); // received
+      } else if (leg.from.toLowerCase() === w) {
+        netFlow.set(contract, prev - val); // sent
+      }
+      if (!tokenMeta.has(contract)) {
+        tokenMeta.set(contract, {
+          symbol: leg.tokenSymbol,
+          decimals: leg.tokenDecimal,
+          contractAddress: leg.contractAddress,
+        });
+        if (cfg.settlementTokens.has(contract)) {
+          settleDecimals.set(contract, Number(leg.tokenDecimal || "6"));
+        }
+      }
+    }
 
-    let side: "BUY" | "SELL";
-    if (walletGotEquity && !walletGotSettle) side = "BUY";
-    else if (!walletGotEquity && walletGotSettle) side = "SELL";
-    else continue;
+    // Total settlement spent (sent by wallet) and received in this tx.
+    // Normalize to 18-decimal scale to allow comparing across USDG(6) and TREASURE(18).
+    let totalSettleSpent = 0n;
+    let totalSettleRecvd = 0n;
+    let dominantSettleContract: string | undefined;
+    let dominantSettleDecimals = cfg.settlementDecimals;
+    for (const [contract, net] of netFlow) {
+      if (cfg.settlementTokens.has(contract)) {
+        if (net < 0n) {
+          totalSettleSpent += -net;
+          if (!dominantSettleContract || -net > totalSettleSpent / 2n) {
+            dominantSettleContract = contract;
+            dominantSettleDecimals = settleDecimals.get(contract) ?? cfg.settlementDecimals;
+          }
+        } else {
+          totalSettleRecvd += net;
+          if (!dominantSettleContract) {
+            dominantSettleContract = contract;
+            dominantSettleDecimals = settleDecimals.get(contract) ?? cfg.settlementDecimals;
+          }
+        }
+      }
+    }
 
-    const eqDecimals = Number(equityLeg.token.decimals || "0");
-    const qty = BigInt(equityLeg.total.value); // base units
-    const settleRaw = BigInt(settleLeg.total.value);
+    // Collect all equity tokens with non-zero net flow in this tx.
+    const equityLegs: Array<{ contract: string; net: bigint }> = [];
+    for (const [contract, net] of netFlow) {
+      if (!cfg.settlementTokens.has(contract) && net !== 0n) {
+        equityLegs.push({ contract, net });
+      }
+    }
 
-    if (qty === 0n) continue;
+    if (equityLegs.length === 0) continue;
 
-    // price (per whole equity unit) scaled to 1e8:
-    // priceE8 = settleRaw * 1e8 * 10^eqDecimals / (qty * 10^settleDecimals)
-    const num = settleRaw * PRICE_SCALE * 10n ** BigInt(eqDecimals);
-    const den = qty * 10n ** BigInt(cfg.settlementDecimals);
-    const priceE8 = den === 0n ? 0n : num / den;
+    // Determine swap direction based on dominant settlement flow.
+    const isBuy = totalSettleSpent > 0n && totalSettleSpent > totalSettleRecvd;
+    const isSell = totalSettleRecvd > 0n && totalSettleRecvd > totalSettleSpent;
+    if (!isBuy && !isSell) continue;
 
-    fills.push({
-      token: equityLeg.token.address as Address,
-      txHash: equityLeg.transaction_hash as Hex,
-      blockNumber: equityLeg.block_number,
-      timestamp: Math.floor(new Date(equityLeg.timestamp).getTime() / 1000),
-      side,
-      qty: qty.toString(),
-      priceE8: priceE8.toString(),
-    });
+    // When multiple equity tokens are bought/sold in one tx, allocate settlement
+    // proportionally by each token's gross flow amount.
+    const totalEquityGross = equityLegs.reduce((s, l) => {
+      const abs = l.net < 0n ? -l.net : l.net;
+      return s + abs;
+    }, 0n);
+    const settleTotal = isBuy ? totalSettleSpent : totalSettleRecvd;
+    const side: "BUY" | "SELL" = isBuy ? "BUY" : "SELL";
+
+    for (const { contract, net } of equityLegs) {
+      // Skip legs whose direction disagrees with the overall tx direction.
+      if (isBuy && net <= 0n) continue;
+      if (isSell && net >= 0n) continue;
+
+      const meta = tokenMeta.get(contract)!;
+      const eqDecimals = Number(meta.decimals || "0");
+      const qty = net < 0n ? -net : net;
+
+      if (qty === 0n) continue;
+
+      // Allocate proportional settlement cost to this equity leg.
+      const settleForLeg = totalEquityGross > 0n
+        ? (settleTotal * qty) / totalEquityGross
+        : settleTotal / BigInt(equityLegs.length);
+
+      // price (per whole equity unit) scaled to 1e8
+      // priceE8 = (settleForLeg / 10^settleDecimals) * 1e8 / (qty / 10^eqDecimals)
+      //         = settleForLeg * 1e8 * 10^eqDecimals / (qty * 10^settleDecimals)
+      const num = settleForLeg * PRICE_SCALE * 10n ** BigInt(eqDecimals);
+      const den = qty * 10n ** BigInt(dominantSettleDecimals);
+      const priceE8 = den === 0n ? 0n : num / den;
+
+      fills.push({
+        token: meta.contractAddress as Address,
+        txHash: firstLeg.hash as Hex,
+        blockNumber: Number(firstLeg.blockNumber),
+        timestamp: Number(firstLeg.timeStamp),
+        side,
+        qty: qty.toString(),
+        priceE8: priceE8.toString(),
+      });
+    }
   }
 
   // Deterministic order: by block, then txHash — must match what the anchor expects.
@@ -113,7 +189,7 @@ export function normalizeFills(
   // v1: mark open positions at their last traded price.
   const lastPrice = new Map<string, { priceE8: string; blockNumber: number }>();
   for (const f of fills) {
-    lastPrice.set(f.token.toLowerCase(), {
+    lastPrice.set((f.token as string).toLowerCase(), {
       priceE8: f.priceE8,
       blockNumber: f.blockNumber,
     });

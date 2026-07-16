@@ -138,8 +138,8 @@ fn main() -> Result<()> {
 
     let pk = client.setup(CLAIM_ELF)?;
     let vk = pk.verifying_key().clone();
-    println!("[prove] proving (Groth16) ...");
-    let proof = client.prove(&pk, stdin).groth16().run()?;
+    println!("[prove] proving (Plonk, network) ...");
+    let proof = client.prove(&pk, stdin).plonk().run()?;
     client.verify(&proof, &vk, None)?;
     println!("[prove] local verify OK");
 

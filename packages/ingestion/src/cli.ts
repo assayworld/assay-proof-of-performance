@@ -1,25 +1,33 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
+import { RHC_SETTLEMENT_TOKENS } from "@assay/shared";
 import { BlockscoutClient } from "./blockscout.js";
 import { mockFillsBundle, normalizeFills, type NormalizeConfig } from "./normalize.js";
 
 /**
  * assay-ingest --wallet 0x... [--out fills.json] [--mock]
  *
- * Reads a wallet's real fills from Robinhood Chain via the Blockscout Pro API
+ * Reads a wallet's real fills from Robinhood Chain via the Blockscout explorer API
  * (mainnet 4663) and writes the normalized bundle for the ZK prover.
+ *
+ * Settlement tokens default to TREASURE + USDG (RHC native stablecoins).
+ * Override via SETTLEMENT_TOKENS env var (comma-separated addresses).
  */
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-const SETTLEMENT_TOKENS = new Set<string>(
-  (process.env.SETTLEMENT_TOKENS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean),
-);
+function buildSettlementTokens(): Set<string> {
+  const envOverride = process.env.SETTLEMENT_TOKENS ?? "";
+  if (envOverride.trim()) {
+    return new Set<string>(
+      envOverride.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+    );
+  }
+  // Default: use the known RHC settlement tokens from shared constants
+  return RHC_SETTLEMENT_TOKENS;
+}
 
 async function main() {
   const wallet = arg("wallet");
@@ -39,16 +47,12 @@ async function main() {
     const client = new BlockscoutClient();
     const transfers = await client.tokenTransfers(wallet);
     console.error(`[ingest] fetched ${transfers.length} token transfers`);
+    const settlementTokens = buildSettlementTokens();
     const cfg: NormalizeConfig = {
-      settlementTokens: SETTLEMENT_TOKENS,
-      settlementDecimals: Number(process.env.SETTLEMENT_DECIMALS ?? "6"),
+      settlementTokens,
+      settlementDecimals: Number(process.env.SETTLEMENT_DECIMALS ?? "18"), // TREASURE uses 18 decimals
     };
-    if (cfg.settlementTokens.size === 0) {
-      console.error(
-        "[ingest] WARNING: SETTLEMENT_TOKENS not set — no swaps can be priced. " +
-          "Set it to the RHC stable/settlement token address(es).",
-      );
-    }
+    console.error(`[ingest] settlement tokens: ${[...settlementTokens].join(", ")}`);
     bundle = normalizeFills(wallet, transfers, cfg);
   }
 

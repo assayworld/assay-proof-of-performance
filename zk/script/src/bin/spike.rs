@@ -1,5 +1,8 @@
-//! SPIKE prover — generates a Groth16 proof of "sum of 3 numbers > 0" and writes
+//! SPIKE prover — generates a Plonk proof of "sum of 3 numbers > 0" and writes
 //! the artifact for on-chain verification on Robinhood Chain.
+//!
+//! Plonk is used instead of Groth16 because it uses less memory during proof generation
+//! (~12GB vs ~26GB), making it feasible on a standard VPS.
 //!
 //! Usage:
 //!   SP1_PROVER=network NETWORK_PRIVATE_KEY=... cargo run --release --bin spike
@@ -38,7 +41,7 @@ fn main() -> Result<()> {
     let vk = pk.verifying_key().clone();
 
     println!("[spike] proving sum({a}, {b}, {c}) > 0 ...");
-    let proof = client.prove(&pk, stdin).groth16().run()?;
+    let proof = client.prove(&pk, stdin).plonk().run()?;
 
     // Sanity-check locally before we ever pay gas on-chain.
     client.verify(&proof, &vk, None)?;

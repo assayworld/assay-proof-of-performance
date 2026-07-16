@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAccount, useWriteContract } from "wagmi";
 import { ASSAY_REGISTRY_ADDRESS, assayRegistryAbi } from "@/lib/registry";
 import { ProofCard, type ProofCardData } from "./ProofCard";
@@ -22,37 +22,81 @@ interface Artifact {
   };
 }
 
+const STEPS: [Step, string][] = [
+  ["ingest", "Read real fills (Blockscout)"],
+  ["prove", "Generate ZK proof (SP1)"],
+  ["ready", "Verify & publish on-chain"],
+];
+
+const STEP_MSGS: Record<Step, string> = {
+  idle: "",
+  ingest: "Reading real fills from Robinhood Chain…",
+  prove: "Submitting to Succinct prover network — usually 2–4 min…",
+  ready: "Proof ready. Review and publish to the on-chain registry.",
+  submitting: "Submitting proof to AssayRegistry…",
+  done: "Verified on-chain. You're on the board.",
+  error: "",
+};
+
+function ElapsedTimer({ running }: { running: boolean }) {
+  const [secs, setSecs] = useState(0);
+  const ref = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (running) {
+      setSecs(0);
+      ref.current = setInterval(() => setSecs((s) => s + 1), 1000);
+    } else {
+      if (ref.current) clearInterval(ref.current);
+    }
+    return () => { if (ref.current) clearInterval(ref.current); };
+  }, [running]);
+
+  if (!running) return null;
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return (
+    <span className="elapsed-timer">
+      {m > 0 ? `${m}m ` : ""}{String(s).padStart(2, "0")}s
+    </span>
+  );
+}
+
+function PulsingDots() {
+  return <span className="pulsing-dots"><span /><span /><span /></span>;
+}
+
 export function ProvePanel() {
   const { address, isConnected } = useAccount();
   const [step, setStep] = useState<Step>("idle");
-  const [msg, setMsg] = useState<string>("");
+  const [errMsg, setErrMsg] = useState<string>("");
   const [artifact, setArtifact] = useState<Artifact | null>(null);
   const [txHash, setTxHash] = useState<string>("");
   const { writeContractAsync } = useWriteContract();
+
+  const isWorking = step === "ingest" || step === "prove" || step === "submitting";
+  const stepIndex = STEPS.findIndex(([key]) => key === step);
 
   async function runProof() {
     if (!address) return;
     setArtifact(null);
     setTxHash("");
+    setErrMsg("");
     try {
       setStep("ingest");
-      setMsg("Reading real fills from Robinhood Chain…");
-      // The server orchestrates ingestion + the SP1 prover.
       const res = await fetch("/api/prove", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ wallet: address }),
       });
       setStep("prove");
-      setMsg("Generating ZK proof (this can take a few minutes)…");
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "prover failed");
       setArtifact(json as Artifact);
       setStep("ready");
-      setMsg("Proof ready. Publish it to the on-chain registry.");
     } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : "unknown error");
       setStep("error");
-      setMsg(e instanceof Error ? e.message : "unknown error");
     }
   }
 
@@ -60,7 +104,7 @@ export function ProvePanel() {
     if (!artifact) return;
     try {
       setStep("submitting");
-      setMsg("Submitting proof to AssayRegistry…");
+      setErrMsg("");
       const hash = await writeContractAsync({
         address: ASSAY_REGISTRY_ADDRESS,
         abi: assayRegistryAbi,
@@ -69,10 +113,9 @@ export function ProvePanel() {
       });
       setTxHash(hash);
       setStep("done");
-      setMsg("Verified on-chain. You're on the board.");
     } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : "submit failed");
       setStep("error");
-      setMsg(e instanceof Error ? e.message : "submit failed");
     }
   }
 
@@ -88,8 +131,6 @@ export function ProvePanel() {
       }
     : null;
 
-  const stepIndex = ["ingest", "prove", "ready", "submitting", "done"].indexOf(step);
-
   return (
     <div style={{ display: "grid", gap: 24, gridTemplateColumns: "1fr", alignItems: "start" }}>
       <div className="panel">
@@ -100,29 +141,32 @@ export function ProvePanel() {
         </p>
 
         <ol className="steps">
-          {[
-            ["ingest", "Read real fills (Blockscout)"],
-            ["prove", "Generate ZK proof (SP1)"],
-            ["ready", "Verify & publish on-chain"],
-          ].map(([key, label], i) => {
+          {STEPS.map(([key, label], i) => {
             const active = step === key;
-            const done = stepIndex > i || step === "done";
+            const done =
+              step === "done" ||
+              (stepIndex > i && step !== "error");
             return (
               <li key={key}>
                 <span className={`dot ${done ? "done" : active ? "active" : ""}`} />
                 {label}
+                {active && isWorking && <PulsingDots />}
               </li>
             );
           })}
         </ol>
 
-        <div style={{ marginTop: 18, display: "flex", gap: 10 }}>
+        <div style={{ marginTop: 18, display: "flex", gap: 10, alignItems: "center" }}>
           <button
             className="btn"
-            disabled={!isConnected || step === "ingest" || step === "prove" || step === "submitting"}
-            onClick={runProof}
+            disabled={!isConnected || isWorking}
+            onClick={step === "error" || step === "done" ? () => { setStep("idle"); setErrMsg(""); setArtifact(null); setTxHash(""); } : runProof}
           >
-            {step === "prove" || step === "ingest" ? "Working…" : "Prove my returns"}
+            {isWorking
+              ? <>Working… <ElapsedTimer running={isWorking} /></>
+              : step === "done" || step === "error"
+              ? "Prove again"
+              : "Prove my returns"}
           </button>
           {step === "ready" && (
             <button className="btn btn-ghost" onClick={publish}>
@@ -131,13 +175,21 @@ export function ProvePanel() {
           )}
         </div>
 
-        {msg && (
+        {step !== "idle" && step !== "error" && (
           <p className="sub" style={{ marginTop: 14 }}>
-            {step === "error" ? "⚠ " : ""}
-            {msg}
+            {STEP_MSGS[step]}
           </p>
         )}
-        {txHash && <p className="mono" style={{ marginTop: 6 }}>tx: {txHash}</p>}
+        {step === "error" && errMsg && (
+          <p className="sub" style={{ marginTop: 14, opacity: 0.7 }}>
+            ⚠ {errMsg}
+          </p>
+        )}
+        {step === "done" && txHash && (
+          <p className="mono" style={{ marginTop: 8, fontSize: 12, wordBreak: "break-all" }}>
+            tx: {txHash}
+          </p>
+        )}
       </div>
 
       {cardData && <ProofCard data={cardData} />}

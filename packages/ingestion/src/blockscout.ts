@@ -1,61 +1,83 @@
-import { BLOCKSCOUT_PRO_API_BASE } from "@assay/shared";
-
 /**
- * Thin client over the Blockscout Pro API for Robinhood Chain (mainnet, chainId 4663).
- * Docs: https://docs.blockscout.com/devs/apis  (Pro API scopes by chainId in the path)
+ * Blockscout client for Robinhood Chain (mainnet, chainId 4663).
+ * Uses the Etherscan-compatible v1 API on the RHC explorer instance,
+ * which supports token transfers without requiring Blockscout Pro.
  *
- * NOTE: the Pro API is mainnet-only for RHC — testnet is not supported yet.
+ * Base: https://robinhoodchain.blockscout.com/api
+ * Docs: https://docs.blockscout.com/devs/apis/eth-rpc-api
  */
-export interface BlockscoutTokenTransfer {
-  transaction_hash: string;
-  block_number: number;
-  timestamp: string;
-  from: { hash: string };
-  to: { hash: string };
-  total: { value: string; decimals: string };
-  token: { address: string; symbol: string; decimals: string };
-}
 
-export interface BlockscoutTx {
-  hash: string;
-  block_number: number;
-  timestamp: string;
-  method?: string;
-  status: string;
+const RHC_EXPLORER_API = "https://robinhoodchain.blockscout.com/api";
+
+export interface BlockscoutTokenTransfer {
+  hash: string;           // transaction hash
+  blockNumber: string;    // decimal string
+  timeStamp: string;      // unix timestamp string
+  from: string;           // address
+  to: string;             // address
+  value: string;          // token amount (raw)
+  tokenName: string;
+  tokenSymbol: string;
+  tokenDecimal: string;
+  contractAddress: string;
+  confirmations: string;
 }
 
 export class BlockscoutClient {
   constructor(
     private readonly apiKey: string | undefined = process.env.BLOCKSCOUT_API_KEY,
-    private readonly base: string = BLOCKSCOUT_PRO_API_BASE,
+    private readonly base: string = RHC_EXPLORER_API,
   ) {}
 
-  private async get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
-    const url = new URL(`${this.base}${path}`);
+  private async get<T>(params: Record<string, string>, retries = 3): Promise<T> {
+    const url = new URL(this.base);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     if (this.apiKey) url.searchParams.set("apikey", this.apiKey);
-    const res = await fetch(url, { headers: { accept: "application/json" } });
-    if (!res.ok) {
-      throw new Error(`Blockscout ${res.status} ${res.statusText} for ${url.pathname}`);
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const res = await fetch(url.toString(), { headers: { accept: "application/json" } });
+      if (res.status === 429 || res.status >= 500) {
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+          continue;
+        }
+        throw new Error(`Blockscout ${res.status} ${res.statusText}`);
+      }
+      if (!res.ok) throw new Error(`Blockscout ${res.status} ${res.statusText}`);
+
+      const data = await res.json() as { status: string; message: string; result: T };
+      if (data.status !== "1") {
+        if (
+          data.message === "No transactions found" ||
+          data.message === "No token transfers found"
+        ) {
+          return [] as unknown as T;
+        }
+        throw new Error(`Blockscout API error: ${data.message}`);
+      }
+      return data.result;
     }
-    return (await res.json()) as T;
+    throw new Error("Blockscout: max retries exceeded");
   }
 
-  /** All token transfers touching `wallet` (paginated; follows next_page_params). */
+  /** All ERC-20 token transfers touching `wallet` on RHC mainnet (paginated). */
   async tokenTransfers(wallet: string): Promise<BlockscoutTokenTransfer[]> {
     const out: BlockscoutTokenTransfer[] = [];
-    let params: Record<string, string> = {};
-    // Guard against runaway pagination in v1.
-    for (let page = 0; page < 20; page++) {
-      const data = await this.get<{
-        items: BlockscoutTokenTransfer[];
-        next_page_params: Record<string, string> | null;
-      }>(`/api/v2/addresses/${wallet}/token-transfers`, params);
-      out.push(...(data.items ?? []));
-      if (!data.next_page_params) break;
-      params = Object.fromEntries(
-        Object.entries(data.next_page_params).map(([k, v]) => [k, String(v)]),
-      );
+    let page = 1;
+    const offset = 100;
+
+    while (page <= 20) {
+      const items = await this.get<BlockscoutTokenTransfer[]>({
+        module: "account",
+        action: "tokentx",
+        address: wallet,
+        page: String(page),
+        offset: String(offset),
+        sort: "asc",
+      });
+      out.push(...items);
+      if (items.length < offset) break;
+      page++;
     }
     return out;
   }

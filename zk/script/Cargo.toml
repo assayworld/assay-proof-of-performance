@@ -18,7 +18,7 @@ name = "vkey"
 path = "src/bin/vkey.rs"
 
 [dependencies]
-sp1-sdk = { version = "6.1.1", features = ["blocking", "network"] }
+sp1-sdk = { version = "6.1.1", features = ["blocking", "network", "native-gnark"] }
 assay-lib = { workspace = true }
 alloy-sol-types = { workspace = true }
 alloy-primitives = "0.8"
