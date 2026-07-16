@@ -1,3 +1,6 @@
+# project context (internal, not for public repo)
+CONTEXT.md
+
 # deps
 node_modules/
 .pnpm-store/
